@@ -1,0 +1,70 @@
+import api from './api';
+import {
+  ApiResponse,
+  Lead,
+  LeadFilters,
+  CreateLeadPayload,
+  UpdateLeadPayload,
+  LeadStats,
+} from '../types';
+
+export const leadsService = {
+  getLeads: async (filters: LeadFilters = {}): Promise<ApiResponse<Lead[]>> => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') {
+        params.set(key, String(value));
+      }
+    });
+    const { data } = await api.get<ApiResponse<Lead[]>>(`/leads?${params.toString()}`);
+    return data;
+  },
+
+  getLead: async (id: string): Promise<Lead> => {
+    const { data } = await api.get<ApiResponse<Lead>>(`/leads/${id}`);
+    if (!data.data) throw new Error('Lead not found');
+    return data.data;
+  },
+
+  createLead: async (payload: CreateLeadPayload): Promise<Lead> => {
+    const { data } = await api.post<ApiResponse<Lead>>('/leads', payload);
+    if (!data.data) throw new Error('Failed to create lead');
+    return data.data;
+  },
+
+  updateLead: async (id: string, payload: UpdateLeadPayload): Promise<Lead> => {
+    const { data } = await api.patch<ApiResponse<Lead>>(`/leads/${id}`, payload);
+    if (!data.data) throw new Error('Failed to update lead');
+    return data.data;
+  },
+
+  deleteLead: async (id: string): Promise<void> => {
+    await api.delete(`/leads/${id}`);
+  },
+
+  exportCSV: async (filters: LeadFilters = {}): Promise<void> => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') {
+        params.set(key, String(value));
+      }
+    });
+    const response = await api.get(`/leads/export?${params.toString()}`, {
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([response.data as BlobPart]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `leads-${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
+  getStats: async (): Promise<LeadStats> => {
+    const { data } = await api.get<ApiResponse<LeadStats>>('/leads/stats');
+    if (!data.data) throw new Error('No stats data');
+    return data.data;
+  },
+};
